@@ -1,0 +1,33 @@
+name: test
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Run every tool's test
+        shell: bash
+        run: |
+          shopt -s nullglob
+          count=0
+          failed=0
+          for dir in */; do
+            count=$((count + 1))
+            echo "== $dir"
+            (cd "$dir" && bash ./test.sh) || { echo "FAILED: $dir"; failed=1; }
+          done
+          echo "$count tools"
+          if [ "$count" -eq 0 ]; then
+            echo "there is no tool to test"
+            exit 1
+          fi
+          exit "$failed"

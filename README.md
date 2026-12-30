@@ -1,0 +1,30 @@
+# usertools garage
+
+Small, free tools for people who run more than one AI coding agent.
+
+Borrow anything. Each tool is one Python file with nothing to install. Every one has a demo that needs no account and never touches your files.
+
+| Tool | The question it answers | Try it |
+|---|---|---|
+| [work split](work-split/) | I have six tasks and three agents. What can they do at the same time? | `python3 work_split.py --demo` |
+| [claim board](claim-board/) | What can my agent work on next without getting in anyone's way? | `python3 board.py --demo` |
+| [review combiner](review-combiner/) | Three agents reviewed my change. Can I get one checklist? | `python3 combine.py --demo` |
+| [list stopper](empty-list-stopper/) | Why did my agent just run the whole test suite? | `python3 stop.py --demo` |
+
+work split and claim board read the same task list, so you can plan with one and hand out jobs with the other.
+
+## House rules
+
+- One file per tool. Python 3 on macOS or Linux, standard library only.
+- The tools use no AI, no account and no network. list stopper starts the commands you give it, and those can do whatever they normally do.
+- They never replace one of your files.
+- When something is wrong, they say which file and which line.
+- They don't promise more than they do. Each README says what its tool can't tell you.
+
+## Ask for a tool
+
+Stuck on something every time you run a few agents? [Open an issue](../../issues) and tell us what happened. The good ones may get built.
+
+Come see the garage: [garage.usertools.ai](https://garage.usertools.ai)
+
+Free, as is, under the license in this repository. The usertools name and pictures aren't part of it.

@@ -4,12 +4,40 @@ Small, free tools for people who run more than one AI coding agent.
 
 Borrow anything. Each tool is one Python file with nothing to install. Every one has a demo that needs no account and never touches your files.
 
-| Tool | The question it answers | Try it |
-|---|---|---|
-| [work split](work-split/) | I have six tasks and three agents. What can they do at the same time? | `mkdir work-split && cd ./work-split && curl -fsSLO https://raw.githubusercontent.com/usertools-ai/usertools-garage/main/work-split/work_split.py && python3 work_split.py --demo` |
-| [claim board](claim-board/) | What can my agent work on next without getting in anyone's way? | `mkdir claim-board && cd ./claim-board && curl -fsSLO https://raw.githubusercontent.com/usertools-ai/usertools-garage/main/claim-board/board.py && python3 board.py --demo` |
-| [review combiner](review-combiner/) | Three agents reviewed my change. Can I get one checklist? | `mkdir review-combiner && cd ./review-combiner && curl -fsSLO https://raw.githubusercontent.com/usertools-ai/usertools-garage/main/review-combiner/combine.py && python3 combine.py --demo` |
-| [list stopper](empty-list-stopper/) | Why did my agent just run the whole test suite? | `mkdir empty-list-stopper && cd ./empty-list-stopper && curl -fsSLO https://raw.githubusercontent.com/usertools-ai/usertools-garage/main/empty-list-stopper/stop.py && python3 stop.py --demo` |
+| Tool | The question it answers |
+|---|---|
+| [work split](work-split/) | I have six tasks and three agents. What can they do at the same time? |
+| [claim board](claim-board/) | What can my agent work on next without getting in anyone's way? |
+| [review combiner](review-combiner/) | Three agents reviewed my change. Can I get one checklist? |
+| [list stopper](empty-list-stopper/) | Why did my agent just run the whole test suite? |
+
+## Try one
+
+Each line makes a new folder, downloads one file and runs its demo.
+
+**work split**
+
+```sh
+mkdir work-split && cd ./work-split && curl -fsSLO https://raw.githubusercontent.com/usertools-ai/usertools-garage/main/work-split/work_split.py && python3 work_split.py --demo
+```
+
+**claim board**
+
+```sh
+mkdir claim-board && cd ./claim-board && curl -fsSLO https://raw.githubusercontent.com/usertools-ai/usertools-garage/main/claim-board/board.py && python3 board.py --demo
+```
+
+**review combiner**
+
+```sh
+mkdir review-combiner && cd ./review-combiner && curl -fsSLO https://raw.githubusercontent.com/usertools-ai/usertools-garage/main/review-combiner/combine.py && python3 combine.py --demo
+```
+
+**list stopper**
+
+```sh
+mkdir empty-list-stopper && cd ./empty-list-stopper && curl -fsSLO https://raw.githubusercontent.com/usertools-ai/usertools-garage/main/empty-list-stopper/stop.py && python3 stop.py --demo
+```
 
 If a line says the folder already exists, delete that folder or change its name in the line, then run it again. A download that failed leaves an empty one behind.
 

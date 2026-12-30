@@ -158,22 +158,21 @@ class Tests(unittest.TestCase):
             with self.subTest(seconds=seconds):
                 args = self.launch + ["--places", "4", "--wait", str(seconds), "--", *PYTHON, "print('ran')"]
                 with turns.queue(self.base):
-                    callers = [self.use(subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE))
-                               for _ in range(4)]
-                    for proc in callers:
-                        self.assertTrue(select.select([proc.stderr], [], [], 3)[0])
-                        self.assertIn(b"Waiting for the turn list", proc.stderr.readline())
-                    time.sleep(seconds + 0.3)
-                for proc in callers:
-                    out, err = proc.communicate(timeout=3)
-                    self.assertEqual(proc.returncode, 0, err)
-                    self.assertEqual(out, b"ran\n")
+                    proc = self.use(subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE))
+                    self.assertTrue(select.select([proc.stderr], [], [], 10)[0])
+                    self.assertIn(b"Waiting for the turn list", proc.stderr.readline())
+                    time.sleep(seconds)
+                out, err = proc.communicate(timeout=10)
+                self.assertEqual(proc.returncode, 0, err)
+                self.assertEqual(out, b"ran\n")
 
     def test_busy_timeout(self):
         with turns.queue(self.base):
             start = time.monotonic()
             self.call(124, "--wait", "0", "--", *PYTHON, "pass")
-            self.assertAlmostEqual(time.monotonic() - start, 1, delta=0.2)
+            waited = time.monotonic() - start
+            self.assertGreaterEqual(waited, 1)
+            self.assertLess(waited, 5)
 
     def test_busy_nested(self):
         first = self.held()

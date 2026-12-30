@@ -27,7 +27,7 @@ A command that calls taking turns again inside its turn starts right away. This 
 
 Press Ctrl-C to leave the line. If you press Ctrl-C just as your command starts, you may need to press it again. If you pause a waiting call with Ctrl-Z, everyone behind it waits too. Once started, your command does whatever it normally does, including spending money, contacting services and changing files.
 
-Your command keeps its exit code. `--wait 60` limits the wait to 60 seconds. It does not limit how long the command can run. A wait timeout returns 124. A command can return 124 too. If taking turns gives up before your command starts, it writes "Command did not start." to standard error. If something else ends taking turns while it waits, it may write nothing.
+Your command keeps its exit code. If taking turns gets SIGTERM or SIGHUP while your command runs, it passes the signal on to that command only, not to programs the command has started. `--wait 60` limits the wait to 60 seconds, or up to a second longer if the turn list is busy. It does not limit how long the command can run. A wait timeout returns 124. A command can return 124 too. If taking turns gives up before your command starts, it writes "Command did not start." to standard error. If something else ends taking turns while it waits, it may write nothing.
 
 ## What it can't tell you
 

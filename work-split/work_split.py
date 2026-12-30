@@ -84,7 +84,8 @@ def components(path, line):
     parts = base.split("/")
     for part in parts:
         if part in (".", "..") or not re.fullmatch(r"[A-Za-z0-9._-]+", part):
-            raise InputError(f"line {line}: invalid relative path '{path}'")
+            raise InputError(f"line {line}: invalid relative path '{path}' "
+                             "(write it from the project folder, like src/app.py)")
     return tuple(part.lower() for part in parts)
 
 
@@ -104,7 +105,8 @@ def parse(data):
             raise InputError(f"line {line}: expected 5 fields separated by |")
         name, deps, scope, goal, done = fields
         if not NAME.fullmatch(name):
-            raise InputError(f"line {line}: invalid task name '{name}'")
+            raise InputError(f"line {line}: invalid task name '{name}' "
+                             "(use at most 40 lowercase letters, digits, _ and -, starting with a letter)")
         if name in jobs:
             raise InputError(f"line {line}: duplicate '{name}' (first on line {jobs[name].line})")
 
@@ -163,11 +165,15 @@ def check_cycles(jobs):
 
 
 def first_pair(job, other):
+    first, count = None, 0
     for path, left in job.paths.items():
         for candidate, right in other.paths.items():
             size = min(len(left), len(right))
             if left[:size] == right[:size]:
-                return f"{path} and {candidate}"
+                if count == 0:
+                    first = path if path == candidate else f"{path} and {candidate}"
+                count += 1
+    return first if count < 2 else f"{first} and {count - 1} more"
 
 
 def conflicts(job, others, card=False):
@@ -233,11 +239,11 @@ def quantity(count, noun):
 
 def plan(jobs, agents, rounds):
     counts = [quantity(len(jobs), "job"), quantity(agents, "agent"), quantity(len(rounds), "round")]
-    lines = ["Work Split", ", ".join(counts), ""]
+    lines = ["work split", ", ".join(counts), ""]
     if any(job.things for job in jobs):
         lines.extend([
             "No overlap shown within each round by the supplied paths and shared things.",
-            "Shared things are labels you supply. Work Split cannot check what they refer to.",
+            "Shared things are labels you supply. Work split cannot check what they refer to.",
         ])
     else:
         lines.append("No overlap shown within each round by the supplied paths.")

@@ -16,11 +16,11 @@ sys.dont_write_bytecode = True
 import work_split as work
 
 
-DEMO_OUTPUT = """Work Split
+DEMO_OUTPUT = """work split
 6 jobs, 3 agents, 3 rounds
 
 No overlap shown within each round by the supplied paths and shared things.
-Shared things are labels you supply. Work Split cannot check what they refer to.
+Shared things are labels you supply. Work split cannot check what they refer to.
 Finish each round before starting the next.
 
 Round 1
@@ -129,7 +129,8 @@ class Parsing(unittest.TestCase):
         longest = "a_1-" * 10
         self.assertEqual(jobs(row(longest))[0].name, longest)
         for name in [longest + "a", "A", "1a", "ä", ""]:
-            self.invalid(row(name), f"line 1: invalid task name '{name}'")
+            self.invalid(row(name), f"line 1: invalid task name '{name}' "
+                         "(use at most 40 lowercase letters, digits, _ and -, starting with a letter)")
         self.invalid(row(after="A"), "line 1: invalid dependency name 'A'")
         self.invalid(row() + "\n" + row(), "line 3: duplicate 'a' (first on line 1)")
 
@@ -147,10 +148,15 @@ class Parsing(unittest.TestCase):
         valid = ["a/.env", "a/b", "A-9_b/", "a/**", "**"]
         self.assertEqual(list(jobs(row(scope=",".join(valid)))[0].paths), valid)
         for path in ["/a", "a//b", "../b", "a/..", "./b", "a//", "a\\b", "a b", "é"]:
-            self.invalid(row(scope=path), f"line 1: invalid relative path '{path}'")
+            self.invalid(row(scope=path), f"line 1: invalid relative path '{path}' "
+                         "(write it from the project folder, like src/app.py)")
         for path in ["a/*", "a/**/b", "?.py", "**/", "a/**/**"]:
             self.invalid(row(scope=path),
                          f"line 1: unsupported wildcard '{path}' (use folder/** or **)")
+
+    def test_project_relative_path(self):
+        self.invalid(row(scope="./src/app.py"), "line 1: invalid relative path './src/app.py' "
+                     "(write it from the project folder, like src/app.py)")
 
     def test_shared_names_and_order(self):
         valid = ["@a", "@" + "a" * 40, "@next-door"]
@@ -158,7 +164,8 @@ class Parsing(unittest.TestCase):
         for label in ["@", "@A", "@a/b", "@*", "@" + "a" * 41]:
             self.invalid(row(scope=label + ",/x"), f"line 1: invalid shared thing '{label}'")
         self.invalid(row(scope="@next"), "line 1: reserved shared thing '@next'")
-        self.invalid(row(scope="/x,@next"), "line 1: invalid relative path '/x'")
+        self.invalid(row(scope="/x,@next"), "line 1: invalid relative path '/x' "
+                     "(write it from the project folder, like src/app.py)")
 
     def test_validation_order(self):
         unknown = row(after="missing")
@@ -212,12 +219,26 @@ class Planning(unittest.TestCase):
         self.together("**", "@db")
         self.separate("**,@db", "@db")
 
+    def test_conflicting_file_order(self):
+        readme = Path(__file__).with_name("README.md").read_text(encoding="utf-8")
+        self.assertIn("Work split fills each round from the top of the list.", readme)
+        a, b = row("a", "x"), row("b", "x")
+        self.assertEqual(starts(a + b), [["a"], ["b"]])
+        self.assertEqual(starts(b + a), [["b"], ["a"]])
+
+    def test_overlap_summary(self):
+        paths = "scripts/INDEX.md,x,y"
+        groups = rounds(row("garage-page", paths) + row("links", paths))
+        self.assertEqual(groups[0].wait, ["links - overlaps garage-page (scripts/INDEX.md and 2 more)"])
+        self.assertIn("Shares a path with garage-page (scripts/INDEX.md and 2 more).",
+                      work.card(groups[1].start[0], 2, groups))
+
     def test_conflict_order(self):
         text = (row("a", "@db,X/,x/y,@phone,z") + row("b", "@car,w")
                 + row("c", "@car,@phone,x/Y,z,w,@db"))
         self.assertEqual(rounds(text, 2)[0].wait, [
-            "c - overlaps a (x/Y and X/), shares @phone with a, shares @db with a, "
-            "overlaps b (w and w), shares @car with b"])
+            "c - overlaps a (x/Y and X/ and 2 more), shares @phone with a, shares @db with a, "
+            "overlaps b (w), shares @car with b"])
         shared = row("a", "@db,@phone") + row("b", "@phone,@db")
         self.assertEqual(rounds(shared, 1)[0].wait,
                          ["b - shares @phone with a, shares @db with a"])
@@ -249,7 +270,7 @@ class Planning(unittest.TestCase):
         first = row("a", "x,@db") + row("b", "y")
         for scope, after, expected in [
             ("x,@db", "b,a", "needs b, a"), ("@db", "a", "needs a"),
-            ("x", "-", "overlaps a (x and x)"), ("@db", "-", "shares @db with a"),
+            ("x", "-", "overlaps a (x)"), ("@db", "-", "shares @db with a"),
             ("z", "-", "all agent slots occupied"),
         ]:
             group = rounds(first + row("c", scope, after), 1)[0]
@@ -276,7 +297,7 @@ class Planning(unittest.TestCase):
         self.assertIn("## Done when\n\nFound.", card)
         self.assertIn("Finish round 2 first (b).\nExplicit dependencies: b, a.\n"
                       "Shares a path with a (X and x).\nShares @db with a.\n"
-                      "Shares a path with b (X and x).\n", card)
+                      "Shares a path with b (X and x and 1 more).\n", card)
         first = work.card(groups[0].start[0], 1, groups)
         self.assertIn("May start immediately.\nNo explicit dependencies.", first)
         self.assertNotIn("Shares a path", first)

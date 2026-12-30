@@ -6,10 +6,10 @@ Borrow anything. Each tool is one Python file with nothing to install. Every one
 
 | Tool | The question it answers | Try it |
 |---|---|---|
-| [work split](work-split/) | I have six tasks and three agents. What can they do at the same time? | `python3 work_split.py --demo` |
-| [claim board](claim-board/) | What can my agent work on next without getting in anyone's way? | `python3 board.py --demo` |
-| [review combiner](review-combiner/) | Three agents reviewed my change. Can I get one checklist? | `python3 combine.py --demo` |
-| [list stopper](empty-list-stopper/) | Why did my agent just run the whole test suite? | `python3 stop.py --demo` |
+| [work split](work-split/) | I have six tasks and three agents. What can they do at the same time? | `mkdir work-split && cd work-split && curl -fsSLO https://raw.githubusercontent.com/usertools-ai/usertools-garage/main/work-split/work_split.py && python3 work_split.py --demo` |
+| [claim board](claim-board/) | What can my agent work on next without getting in anyone's way? | `mkdir claim-board && cd claim-board && curl -fsSLO https://raw.githubusercontent.com/usertools-ai/usertools-garage/main/claim-board/board.py && python3 board.py --demo` |
+| [review combiner](review-combiner/) | Three agents reviewed my change. Can I get one checklist? | `mkdir review-combiner && cd review-combiner && curl -fsSLO https://raw.githubusercontent.com/usertools-ai/usertools-garage/main/review-combiner/combine.py && python3 combine.py --demo` |
+| [list stopper](empty-list-stopper/) | Why did my agent just run the whole test suite? | `mkdir empty-list-stopper && cd empty-list-stopper && curl -fsSLO https://raw.githubusercontent.com/usertools-ai/usertools-garage/main/empty-list-stopper/stop.py && python3 stop.py --demo` |
 
 work split and claim board read the same task list, so you can plan with one and hand out jobs with the other.
 

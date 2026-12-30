@@ -10,6 +10,8 @@ Borrow anything. Each tool is one Python file with nothing to install. Every one
 | [claim board](claim-board/) | What can my agent work on next without getting in anyone's way? |
 | [review combiner](review-combiner/) | Three agents reviewed my change. Can I get one checklist? |
 | [list stopper](empty-list-stopper/) | Why did my agent just run the whole test suite? |
+| [taking turns](taking-turns/) | Four agents, one computer. Can they run the tests one at a time? |
+| [test pair](test-pair/) | Did this test fail before my agent touched it? |
 
 ## Try one
 
@@ -39,6 +41,18 @@ mkdir review-combiner && cd ./review-combiner && curl -fsSLO https://raw.githubu
 mkdir empty-list-stopper && cd ./empty-list-stopper && curl -fsSLO https://raw.githubusercontent.com/usertools-ai/usertools-garage/main/empty-list-stopper/stop.py && python3 stop.py --demo
 ```
 
+**taking turns**
+
+```sh
+mkdir taking-turns && cd ./taking-turns && curl -fsSLO https://raw.githubusercontent.com/usertools-ai/usertools-garage/main/taking-turns/turns.py && python3 turns.py --demo
+```
+
+**test pair**
+
+```sh
+mkdir test-pair && cd ./test-pair && curl -fsSLO https://raw.githubusercontent.com/usertools-ai/usertools-garage/main/test-pair/pair.py && python3 pair.py --demo
+```
+
 If a line says the folder already exists, delete that folder or change its name in the line, then run it again. A download that failed leaves an empty one behind.
 
 Work split and claim board read the same task list, so you can plan with one and hand out jobs with the other.
@@ -46,9 +60,9 @@ Work split and claim board read the same task list, so you can plan with one and
 ## House rules
 
 - One file per tool. Python 3.9 or later on macOS or Linux, standard library only.
-- The tools use no AI, no account and no network. List stopper starts the commands you give it, and those can do whatever they normally do.
+- The tools use no AI, no account and no network. List stopper, taking turns and test pair start the commands you give them, and those can do whatever they normally do.
 - They never replace one of your files.
-- When something is wrong, they say which file and which line.
+- When something in your file is wrong, they say which file and which line.
 - They don't promise more than they do. Each README says what its tool can't tell you.
 
 ## Ask for a tool

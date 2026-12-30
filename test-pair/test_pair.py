@@ -201,6 +201,23 @@ class PairTests(unittest.TestCase):
         self.assertEqual((root / "001-before.log").read_bytes(), b"")
         self.assertEqual(self.table(), "round\tside\toutcome\ttruncated\n1\tbefore\t0\tno\n1\tafter\t0\tno\n")
 
+    def test_pwd(self):
+        (Path(self.paths[0]) / "broken").touch()
+        self.paths = [os.path.relpath(path) for path in self.paths]
+        script = """
+import os
+from pathlib import Path
+pwd = os.environ["PWD"]
+if pwd != os.getcwd():
+    raise SystemExit(2)
+raise SystemExit((Path(pwd) / "broken").exists())
+"""
+        with patch.dict(os.environ, PWD=str(self.base)):
+            self.assertEqual(self.check(script), 1)
+            self.assertEqual(os.environ["PWD"], str(self.base))
+        self.assertIn("before: 1 of 1 failed    after: 0 of 1 failed", self.out)
+        self.assertIn("1\tbefore\t1\tno\n1\tafter\t0\tno", self.table())
+
     def test_alternation(self):
         marker = self.base / "order"
         script = """
@@ -404,10 +421,28 @@ raise SystemExit(signal.getsignal(signal.SIGTSTP) != signal.SIG_DFL)
                                    ["--", sys.executable, "-B", "missing.py"]), 0)
         self.assertIn("Both copies failed every time.\nCheck a log: the command itself may not work.\n", self.out)
 
+    def test_failure_counts(self):
+        unequal = "They didn't fail equally often."
+        advice = "Check a log: the command itself may not work."
+        for b, a, extra in [
+            (1, 2, [unequal]), (2, 1, [unequal]),
+            (1, 3, [unequal, advice]), (3, 1, [unequal, advice]),
+            (1, 1, []), (3, 3, [advice]),
+            (0, 3, []), (3, 0, []),
+        ]:
+            with self.subTest(before=b, after=a):
+                pairs = [(i < b, i < a) for i in range(3)]
+                lines = pair.summary(pairs).splitlines()
+                expected = [pair.observation(3, b, a), *extra, "A few runs prove little."]
+                if (b, a) != (3, 3):
+                    expected.extend(["With a steady 1-in-10 failure chance, 3 independent runs",
+                                     "would miss it about 73% of the time."])
+                self.assertEqual(lines[1:], expected)
+
     def test_log_advice(self):
         advice = "Check a log: the command itself may not work."
         for passing in [(0, 1), (1, 0)]:
-            self.assertNotIn(advice, pair.summary([(1, 1), passing]))
+            self.assertIn(advice, pair.summary([(1, 1), passing]))
         self.assertEqual(self.check("assert sum([2, 3]) == 6"), 0)
         self.assertIn(f"Both copies failed every time.\n{advice}\n", self.out)
 

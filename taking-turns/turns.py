@@ -147,7 +147,14 @@ class Record(NamedTuple):
 
     def display(self, demo=False):
         since = self.since[11:] if demo else self.since
-        return f"{self.state:8} #{self.turn} {self.name} ({self.pid}) since {since}"
+        pid = str(self.pid)
+        if self.state == "held" and not demo:
+            try:
+                os.kill(self.pid, 0)
+            except (OSError, OverflowError) as e:
+                if isinstance(e, OSError) and e.errno == errno.ESRCH:
+                    pid += " has ended; something it started still runs"
+        return f"{self.state:8} #{self.turn} {self.name} ({pid}) since {since}"
 
 
 def read_record(fd, path, free):
@@ -282,11 +289,12 @@ class Turn(ExitStack):
             return holders + earlier if blocked else []
 
     def wait(self, seconds):
-        deadline = time.monotonic() + seconds if seconds else None
+        deadline = time.monotonic() + seconds if seconds is not None else None
+        limit = deadline if seconds else None
         previous, busy = None, False
         while True:
             try:
-                blockers = retry_replaced(self.poll, deadline)
+                blockers = retry_replaced(self.poll, limit)
                 if not blockers:
                     if self.nested:
                         show("Already in a turn. Starting right away.")
@@ -296,12 +304,15 @@ class Turn(ExitStack):
                     for r in blockers:
                         show(r.display())
                     previous = blockers
-            except Busy:
+                limit = deadline
+            except Busy as e:
+                if deadline is not None:
+                    limit = deadline if isinstance(e, Replaced) else deadline + 1
                 if not busy:
                     show("Waiting for the turn list. Press Ctrl-C to give up.")
                     busy = True
-            left = deadline - time.monotonic() if deadline else 0.1
-            if seconds == 0 or left <= 0:
+            left = limit - time.monotonic() if limit is not None else 0.1
+            if left <= 0:
                 raise Timeout
             time.sleep(min(0.1, left))
 
@@ -344,29 +355,51 @@ def run(args, places, seconds):
         # A caught signal resets on exec. Ignoring it would affect the command too.
         old = signal.getsignal(signal.SIGINT)
         old_quit = signal.getsignal(signal.SIGQUIT)
+        handlers = {s: signal.getsignal(s) for s in (signal.SIGTERM, signal.SIGHUP)}
+        pending = []
         child = None
         try:
             if old != signal.SIG_IGN:
                 signal.signal(signal.SIGINT, interrupt)
             if old_quit != signal.SIG_IGN:
                 signal.signal(signal.SIGQUIT, interrupt)
+            for sig, handler in handlers.items():
+                if handler != signal.SIG_IGN:
+                    signal.signal(sig, lambda number, frame: pending.append(number))
             check_output()
             # Ignoring SIGCHLD can discard the child's exit status and make wait() report 0.
             signal.signal(signal.SIGCHLD, signal.SIG_DFL)
             if interrupted:
                 raise KeyboardInterrupt
+            if pending:
+                show("Command did not start.")
+                return 128 + pending[0]
             try:
                 child = turn.start(args)
             except OSError as e:
                 show(f"Cannot start {label(args[0])} — {label(e.strerror)}. Check the command and its permissions. Command did not start.")
                 return 126
             try:
-                result = child.wait()
+                # Only this loop signals or collects the child, never the handler.
+                while True:
+                    while pending:
+                        try:
+                            os.kill(child.pid, pending.pop(0))
+                        except ProcessLookupError:
+                            pass
+                    try:
+                        result = child.wait(timeout=0.05)
+                        break
+                    except subprocess.TimeoutExpired:
+                        pass
                 return result if result >= 0 else 128 - result
             except OSError as e:
                 show(f"Cannot collect the result for {turn.name} — {label(e.strerror)}. Check the command before retrying.")
                 return 125
         finally:
+            for sig, handler in handlers.items():
+                if handler != signal.SIG_IGN:
+                    signal.signal(sig, handler)
             if old_quit != signal.SIG_IGN:
                 signal.signal(signal.SIGQUIT, old_quit)
             if child is None and old != signal.SIG_IGN:

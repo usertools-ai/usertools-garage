@@ -6,6 +6,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from contextlib import ExitStack
 from pathlib import Path
@@ -147,9 +148,45 @@ class Tests(unittest.TestCase):
     def test_busy_gate(self):
         with turns.queue(self.base):
             self.assertIn("busy", self.call(125, "status"))
-            with patch("time.monotonic", side_effect=[0, 0.1, 1]), patch("time.sleep"):
+            with patch("time.monotonic", side_effect=[0, 0.1, 1, 2]), patch("time.sleep") as sleep:
                 text = self.call(124, "--wait", "1", "--", "make")
+            self.assertEqual(sleep.call_count, 2)
             self.assertEqual(text.count("Waiting for the turn list"), 1)
+
+    def test_busy_callers(self):
+        for seconds in (0, 1):
+            with self.subTest(seconds=seconds):
+                args = self.launch + ["--places", "4", "--wait", str(seconds), "--", *PYTHON, "print('ran')"]
+                with turns.queue(self.base):
+                    callers = [self.use(subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE))
+                               for _ in range(4)]
+                    for proc in callers:
+                        self.assertTrue(select.select([proc.stderr], [], [], 3)[0])
+                        self.assertIn(b"Waiting for the turn list", proc.stderr.readline())
+                    time.sleep(seconds + 0.3)
+                for proc in callers:
+                    out, err = proc.communicate(timeout=3)
+                    self.assertEqual(proc.returncode, 0, err)
+                    self.assertEqual(out, b"ran\n")
+
+    def test_busy_timeout(self):
+        with turns.queue(self.base):
+            start = time.monotonic()
+            self.call(124, "--wait", "0", "--", *PYTHON, "pass")
+            self.assertAlmostEqual(time.monotonic() - start, 1, delta=0.2)
+
+    def test_busy_nested(self):
+        first = self.held()
+        os.environ[turns.PLACE] = first.key + ":" + first.record.token
+        with turns.queue(self.base):
+            proc = self.use(subprocess.Popen(self.launch + ["--wait", "1", "--", *PYTHON, "pass"],
+                                             stderr=subprocess.PIPE))
+            self.assertTrue(select.select([proc.stderr], [], [], 3)[0])
+            self.assertIn(b"Waiting for the turn list", proc.stderr.readline())
+            time.sleep(1.2)
+        _, err = proc.communicate(timeout=3)
+        self.assertEqual(proc.returncode, 0, err)
+        self.assertIn(b"Already in a turn", err)
 
     def test_arguments_and_exit(self):
         path = self.tmp + "/unexpected"
@@ -530,6 +567,74 @@ turns.check_output = check
         self.assertEqual(proc.returncode, 0)
         self.call(143, "--", *PYTHON, "import os, signal; os.kill(os.getpid(), signal.SIGTERM)")
 
+    def test_forward_signals(self):
+        for sig in (signal.SIGTERM, signal.SIGHUP):
+            proc = self.helper(READY)
+            with self.subTest(sig=sig):
+                proc.send_signal(sig)
+                self.assertEqual(proc.wait(timeout=3), 128 + sig)
+                self.assertTrue(select.select([proc.stdout], [], [], 1)[0])
+                self.assertEqual(proc.stdout.read(1), b"")
+                self.assertEqual(self.call(0, "status"), "idle\n")
+            self.finish(proc)
+
+    def test_caught_term(self):
+        proc = self.helper("import signal, sys\nsignal.signal(signal.SIGTERM, lambda *_: sys.exit(7))\n" + READY)
+        proc.terminate()
+        self.assertEqual(proc.wait(timeout=3), 7)
+
+    def test_ignored_forward_signals(self):
+        for sig in ("SIGTERM", "SIGHUP"):
+            with self.subTest(sig=sig):
+                proc = self.ignored(sig, f"import signal; print(signal.getsignal(signal.{sig}) == signal.SIG_IGN)")
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                self.assertEqual(proc.stdout, b"True\n")
+
+    def test_restored_forward_signals(self):
+        for sig in (signal.SIGTERM, signal.SIGHUP):
+            self.addCleanup(signal.signal, sig, signal.getsignal(sig))
+            signal.signal(sig, signal.default_int_handler)
+        for code, args in [(0, PYTHON + ["pass"]), (126, ["./missing"])]:
+            self.call(code, "--", *args)
+            for sig in (signal.SIGTERM, signal.SIGHUP):
+                self.assertIs(signal.getsignal(sig), signal.default_int_handler)
+
+    def test_signal_before_start(self):
+        setup = """import signal, turns
+check = turns.check_output
+def first():
+    check()
+    turns.check_output = lambda: signal.raise_signal(signal.SIGHUP)
+turns.check_output = first
+"""
+        args = PYTHON + [setup + LAUNCH, self.tmp, "--", *PYTHON, "print('ran')"]
+        proc = subprocess.run(args, capture_output=True, timeout=5)
+        self.assertEqual(proc.returncode, 128 + signal.SIGHUP)
+        self.assertEqual(proc.stdout, b"")
+        self.assertEqual(proc.stderr, b"Command did not start.\n")
+
+    def test_signal_during_start(self):
+        setup = """import signal, turns
+start = turns.Turn.start
+def during(turn, args):
+    signal.raise_signal(signal.SIGTERM)
+    return start(turn, args)
+turns.Turn.start = during
+"""
+        args = PYTHON + [setup + LAUNCH, self.tmp, "--", *PYTHON, "import time; time.sleep(3)"]
+        proc = subprocess.run(args, capture_output=True, timeout=5)
+        self.assertEqual(proc.returncode, 143)
+        self.assertEqual(proc.stderr, b"")
+
+    def test_ended_holder(self):
+        proc = self.helper(READY)
+        self.assertIn(f"({proc.pid}) since", self.call(0, "status"))
+        proc.kill()
+        proc.wait(timeout=3)
+        ended = f"({proc.pid} has ended; something it started still runs) since"
+        self.assertIn(ended, self.call(0, "status"))
+        self.assertIn(ended, self.call(124, "--wait", "0", "--", "./missing"))
+
     def test_kill_launcher(self):
         proc = self.helper(READY)
         proc.kill()
@@ -565,8 +670,9 @@ turns.check_output = check
             self.assertEqual(self.call(0, "status"), "idle\n")
 
     def test_demo(self):
-        with patch("tempfile.tempdir", self.tmp):
+        with patch("tempfile.tempdir", self.tmp), patch("os.kill", side_effect=OSError(errno.ESRCH, "gone")) as kill:
             self.assertEqual(self.call(0, "--demo"), DEMO)
+            kill.assert_not_called()
         self.assertEqual(os.listdir(self.tmp), [])
 
 

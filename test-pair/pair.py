@@ -169,7 +169,9 @@ def summary(pairs):
         lines.append(f"before: {b} of {n} failed    after: {a} of {n} failed")
         lines.append(observation(n, b, a))
         all_failed = b == a == n
-        if all_failed:
+        if b and a and b != a:
+            lines.append("They didn't fail equally often.")
+        if b and a and (b == n or a == n):
             lines.append("Check a log: the command itself may not work.")
     else:
         return "No complete rounds."
@@ -327,6 +329,7 @@ class Comparison:
     def launch(self, run, path, command, seconds, tail):
         try:
             child = subprocess.Popen(command, cwd=path, start_new_session=True,
+                                     env=dict(os.environ, PWD=str(Path(path).resolve())),
                                      stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                      stderr=subprocess.STDOUT)
         except OSError as exc:

@@ -11,11 +11,13 @@ Borrow anything. Each tool is one Python file with nothing to install. Every one
 | [review combiner](review-combiner/) | Three agents reviewed my change. Can I get one checklist? | `mkdir review-combiner && cd review-combiner && curl -fsSLO https://raw.githubusercontent.com/usertools-ai/usertools-garage/main/review-combiner/combine.py && python3 combine.py --demo` |
 | [list stopper](empty-list-stopper/) | Why did my agent just run the whole test suite? | `mkdir empty-list-stopper && cd empty-list-stopper && curl -fsSLO https://raw.githubusercontent.com/usertools-ai/usertools-garage/main/empty-list-stopper/stop.py && python3 stop.py --demo` |
 
+If a line says the folder already exists, delete that folder or change its name in the line, then run it again. A download that failed leaves an empty one behind.
+
 work split and claim board read the same task list, so you can plan with one and hand out jobs with the other.
 
 ## House rules
 
-- One file per tool. Python 3 on macOS or Linux, standard library only.
+- One file per tool. Python 3.9 or later on macOS or Linux, standard library only.
 - The tools use no AI, no account and no network. list stopper starts the commands you give it, and those can do whatever they normally do.
 - They never replace one of your files.
 - When something is wrong, they say which file and which line.

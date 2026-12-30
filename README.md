@@ -13,12 +13,12 @@ Borrow anything. Each tool is one Python file with nothing to install. Every one
 
 If a line says the folder already exists, delete that folder or change its name in the line, then run it again. A download that failed leaves an empty one behind.
 
-work split and claim board read the same task list, so you can plan with one and hand out jobs with the other.
+Work split and claim board read the same task list, so you can plan with one and hand out jobs with the other.
 
 ## House rules
 
 - One file per tool. Python 3.9 or later on macOS or Linux, standard library only.
-- The tools use no AI, no account and no network. list stopper starts the commands you give it, and those can do whatever they normally do.
+- The tools use no AI, no account and no network. List stopper starts the commands you give it, and those can do whatever they normally do.
 - They never replace one of your files.
 - When something is wrong, they say which file and which line.
 - They don't promise more than they do. Each README says what its tool can't tell you.
